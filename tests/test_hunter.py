@@ -102,6 +102,12 @@ def test_top_up_handles_a_split():
     assert list(C["B"]) == [50, 50, 51]                                                    # Yahoo had already adjusted this one
 
 
+def test_top_up_fills_single_missing_stocks():
+    i = pd.to_datetime(["2026-12-22", "2026-12-23", "2026-12-24"]); C = pd.DataFrame({"A": [1., 2, 3], "B": [1., np.nan, np.nan]}, i)
+    c, v = data.top_up(C, C * 0, {i[1]: {"A": (9, 9), "B": (2, 5)}, i[2]: {"A": (9, 9), "B": (3, 6)}})
+    assert list(c["A"]) == [1, 2, 3] and list(c["B"]) == [1, 2, 3] and v["B"].iloc[-1] == 6
+
+
 def test_titans():
     cache, C, V = world(); rows, _ = hunts.build_rows(cache, C, V, {s: 300 + 20 * i for i, s in enumerate(cache)}, R | {"universe": {"min_mcap_cr": 200, "max_mcap_cr": 2300}}, set())
     ok, p, why = hunts.titans(rows, R); f = {x["symbol"]: x for x in rows}

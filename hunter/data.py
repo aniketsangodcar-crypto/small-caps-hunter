@@ -4,6 +4,7 @@ import gzip, io, json, math, re, time, zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup
@@ -122,26 +123,26 @@ def top_up(C, V, days, acts=()):
     """Add sessions Yahoo has not loaded yet, rescaling the history when a split or bonus took effect that day."""
     mult = {}
     for x, d, subject, _ in acts: mult[(x, d)] = mult.get((x, d), 1) * multiple(subject)
+    split = {x for (x, _), k in mult.items() if k != 1}
+    C, V = C.copy(), V.copy()
     for d in sorted(days):
         q = days[d]
-        if not q or d <= C.index[-1]: continue
-        C, V = C.copy(), V.copy(); new, vol = {}, {}
-        for x in C.columns:
-            if x not in q: continue
-            close, v = q[x]; c = C[x].dropna()
-            k = mult.get((x, d), 1)
-            if len(c) and explained(close / c.iloc[-1], k): C[x] /= k; V[x] *= k
-            new[x], vol[x] = close, v
-        C.loc[d], V.loc[d] = pd.Series(new, dtype=float), pd.Series(vol, dtype=float)
-        print(f"Added {len(new)} prices for {d.date()} from NSE")
+        if not q: continue
+        if d not in C.index: C.loc[d], V.loc[d] = np.nan, np.nan; C, V = C.sort_index(), V.sort_index()
+        n, newest = 0, d == C.index[-1]
+        for x in C.columns[C.loc[d].isna()]:
+            if x not in q or (not newest and x in split): continue                       # an older gap around a split is left alone
+            (close, v), c, k = q[x], C[x].dropna(), mult.get((x, d), 1)
+            if newest and len(c) and explained(close / c.iloc[-1], k): C[x] /= k; V[x] *= k
+            C.at[d, x], V.at[d, x] = close, v; n += 1
+        if n: print(f"Added {n} missing prices for {d.date()} from NSE")
     return C, V
 
 
 def latest_sessions(s, C, V):
-    now = datetime.now(IST).replace(tzinfo=None)
-    todo = [d for d in pd.bdate_range(C.index[-1] + pd.Timedelta(days=1), now.date())]
-    todo = todo[-10:]
-    try: acts = actions(nse_session(), todo[0], todo[-1]) if todo else []
+    """Fill anything Yahoo is missing in the last seven weekdays, whole days or single stocks."""
+    todo = list(pd.bdate_range(end=datetime.now(IST).date(), periods=7))
+    try: acts = actions(nse_session(), todo[0], todo[-1])
     except Exception as e: print("  corporate actions not available:", e); acts = []
     return top_up(C, V, {d: nse_day(s, d) for d in todo}, acts)
 
