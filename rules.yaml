@@ -1,0 +1,41 @@
+# Every number the screener uses. Settings are judgement plus published evidence; none was fitted to past winners.
+universe:
+  min_mcap_cr: 500
+  max_mcap_cr: 5000
+  min_daily_traded_cr: 1        # median of the last 60 sessions, close x volume
+data:
+  seconds_between_pages: 1.5    # be gentle with Screener.in
+  fresh_days_in_range: 7        # company pages near the size range are refreshed weekly
+  fresh_days_other: 45
+  min_scored: 150               # fewer than this means the data failed: publish nothing
+exclude:                        # applies to all three hunts
+  max_pledge_pct: 20
+  surveillance: true            # NSE ASM/GSM lists, when NSE lets us read them
+steady:                         # value on normal profit + momentum + improving accounts
+  picks: 25
+  max_per_industry: 5
+  min_years: 5
+  max_years: 10
+  max_debt_to_equity: 1.5
+  min_fscore: 3
+  peak_sd: 1.0                  # margin this far above its own average = possible peak
+growth:                         # early growers
+  picks: 25
+  max_per_industry: 5
+  min_quarter_sales_growth: 15  # %, average of the last two quarters, year on year
+  min_roce: 12
+  max_debt_to_equity: 1.0
+  max_dilution_3y: 25           # % rise in share count proxy
+  max_other_income_share: 40    # % of profit before tax
+breakout:
+  picks: 25
+  base_sessions: 120            # a new high against this many earlier closes
+  within_sessions: 5
+  min_volume_x: 1.5             # breakout-day volume against its 50-day median
+  max_above_level: 8            # %, further than this is already stretched
+  near_level: 3                 # %, "close to it"
+  min_strength: 70              # 6-month return percentile among eligible stocks
+  max_stop: 10                  # %, the stop is never wider than this
+track:
+  follow_months: 12
+  breakout_sessions: 60

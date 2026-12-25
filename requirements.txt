@@ -1,0 +1,8 @@
+pandas>=2.2
+numpy>=1.26
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5
+PyYAML>=6
+yfinance>=0.2.60
+pytest>=8
