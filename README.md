@@ -22,7 +22,7 @@ lenders are left out of the first two hunts because their accounts don't compare
 `.github/workflows/hunt.yml` runs at about 18:47 IST, Monday to Friday. It uses its own data and shares nothing with any other repo:
 
 - **Stock list:** NSE
-- **Prices:** Yahoo Finance, two years, adjusted for splits and dividends
+- **Prices:** Yahoo Finance, two years, adjusted for splits and dividends. NSE's daily file fills any session Yahoo is missing
 - **Accounts:** Screener.in, re-read weekly for companies near the size range
 - **Surveillance (ASM/GSM):** NSE, when it allows the request; the page says so when it doesn't
 

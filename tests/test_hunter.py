@@ -69,7 +69,7 @@ def test_breakout_needs_volume():
 def test_track_enters_next_day_and_stops():
     i = pd.bdate_range("2026-01-01", periods=30); C = pd.DataFrame({"A": np.r_[[100.] * 2, 110, 121, 90, [150.] * 25], "B": 100.}, i)
     l = {"lists": [], "breakouts": []}; day = str(i[1].date())
-    for _ in range(2): track.add(l, day, {"steady": ["A"]}, {"A", "B"}, [{"symbol": "A", "price": 100., "level": 99., "stop": 95.}])
+    for _ in range(2): track.add(l, day, {"steady": ["A"]}, {"A", "B"}, [{"symbol": "A", "session": day, "price": 100., "level": 99., "stop": 95.}])
     assert len(l["lists"]) == len(l["breakouts"]) == 1
     track.measure(l, C, R); b = l["breakouts"][0]
     assert l["lists"][0]["result"]["steady"] == pytest.approx((150 / 110 - 1) * 100)        # bought at 110, not at 100
@@ -79,9 +79,16 @@ def test_track_enters_next_day_and_stops():
 def test_whole_run(monkeypatch, tmp_path):
     cache, C, V = world(); monkeypatch.setattr(run, "SITE", tmp_path / "data"); monkeypatch.setattr(track, "FILE", tmp_path / "l" / "ledger.json")
     monkeypatch.setattr(data, "universe", lambda s: {k: k for k in cache}); monkeypatch.setattr(data, "prices", lambda s: (C, V)); monkeypatch.setattr(data, "load_cache", lambda: cache)
+    monkeypatch.setattr(data, "latest_sessions", lambda s, C, V: (C, V))
     monkeypatch.setattr(data, "refresh", lambda *a: None); monkeypatch.setattr(data, "surveillance", lambda s: None); monkeypatch.setattr(sys, "argv", ["run"])
     assert run.main() == 1 and not (tmp_path / "data").exists()                             # too few stocks: publish nothing
     real = yaml.safe_load; monkeypatch.setattr(run.yaml, "safe_load", lambda t: (lambda r: (r["data"].update(min_scored=10), r)[1])(real(t)))
     assert run.main() == 0
     j = json.loads((tmp_path / "data/latest.json").read_text()); assert j["lists"]["steady"] and len(j["stocks"]) == 60 and j["surveillance"] is False
     assert len(list((tmp_path / "data/s").glob("*.json"))) == 60
+
+
+def test_top_up_handles_a_split():
+    i = pd.to_datetime(["2026-12-22", "2026-12-23"]); d = pd.Timestamp("2026-12-24")
+    C, V = data.top_up(pd.DataFrame({"A": [100., 100], "B": [50., 50]}, i), pd.DataFrame({"A": [10., 10], "B": [5., 5]}, i), {d: {"A": (51, 50, 30), "B": (51, 50, 6)}, i[1]: None})
+    assert list(C["A"]) == [50, 50, 51] and list(V["A"]) == [20, 20, 30] and list(C["B"]) == [50, 50, 51]

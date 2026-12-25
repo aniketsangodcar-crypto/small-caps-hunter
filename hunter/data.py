@@ -1,6 +1,6 @@
 """Everything that touches the network. Nothing here is shared with any other repo."""
 from __future__ import annotations
-import gzip, io, json, re, time
+import gzip, io, json, re, time, zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -81,6 +81,38 @@ def prices(symbols, chunk=100):
     C, V = tidy(C), tidy(V)
     real = C.notna().mean(axis=1) > .3            # drop holidays and half-loaded days
     return C[real], V[real]
+
+
+def nse_day(s, d):
+    """NSE's official daily file: {symbol: (close, previous close, volume)}, or None if there was no session."""
+    r = get(s, f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d:%Y%m%d}_F_0000.csv.zip", tries=2)
+    if r is None or not r.ok or not r.content.startswith(b"PK"): return None
+    z = zipfile.ZipFile(io.BytesIO(r.content)); t = pd.read_csv(z.open(z.namelist()[0]))
+    t = t[t["SctySrs"].isin(["EQ", "BE"])]
+    return {a: (b, c, v) for a, b, c, v in zip(t["TckrSymb"], t["ClsPric"], t["PrvsClsgPric"], t["TtlTradgVol"])}
+
+
+def top_up(C, V, days):
+    """Add sessions Yahoo has not loaded yet. NSE's previous close is already split-adjusted, so it rescales the history."""
+    for d in sorted(days):
+        q = days[d]
+        if not q or d <= C.index[-1]: continue
+        C, V = C.copy(), V.copy(); new, vol = {}, {}
+        for x in C.columns:
+            if x not in q: continue
+            close, prev, v = q[x]; c = C[x].dropna()
+            if len(c) and c.index[-1] == C.index[-1] and prev > 0 and abs(prev / c.iloc[-1] - 1) > .03:
+                k = prev / c.iloc[-1]; C[x] *= k; V[x] = V[x] / k
+            new[x], vol[x] = close, v
+        C.loc[d], V.loc[d] = pd.Series(new, dtype=float), pd.Series(vol, dtype=float)
+        print(f"Added {len(new)} prices for {d.date()} from NSE")
+    return C, V
+
+
+def latest_sessions(s, C, V):
+    now = datetime.now(IST).replace(tzinfo=None)
+    todo = [d for d in pd.bdate_range(C.index[-1] + pd.Timedelta(days=1), now.date())]
+    return top_up(C, V, {d: nse_day(s, d) for d in todo[-10:]})
 
 
 # ------------------------------------------------------------------ Screener.in

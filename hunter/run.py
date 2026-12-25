@@ -54,6 +54,7 @@ def main():
     names = data.universe(s); print(f"NSE list: {len(names)} stocks")
     syms = sorted(names)[:a.limit or None]
     C, V = data.prices(set(syms) | track.symbols(led))
+    C, V = data.latest_sessions(s, C, V)
     traded = (C * V).tail(60).median() / 1e7
     liquid = [x for x in syms if x in C and traded.get(x, 0) >= r["universe"]["min_daily_traded_cr"]]
     print(f"Latest session {C.index[-1].date()}; {len(liquid)} stocks trade enough")
@@ -66,8 +67,8 @@ def main():
     res = hunts.steady(rows, r), hunts.growth(rows, r), hunts.breakout(rows, r)
     day, by = str(C.index[-1].date()), {x["symbol"]: x for x in rows}
     if not a.limit:
-        track.add(led, day, {"steady": res[0][1], "growth": res[1][1]}, by,
-                  [clean({"symbol": b, "price": by[b]["price"], "level": by[b]["level"], "stop": by[b]["stop"]}) for b in res[2][0]])
+        track.add(led, str(datetime.now(data.IST).date()), {"steady": res[0][1], "growth": res[1][1]}, by,
+                  [clean({"symbol": b, "session": day, "price": by[b]["price"], "level": by[b]["level"], "stop": by[b]["stop"]}) for b in res[2][0]])
         track.measure(led, C, r); track.save(clean(led))
     publish(rows, left, C, res, led, r, {"date": day, "made": datetime.now(data.IST).isoformat(timespec="minutes"), "surveillance": asm is not None,
             "nse": len(names), "liquid": len(liquid), "no_page": sum(x not in cache for x in liquid)})

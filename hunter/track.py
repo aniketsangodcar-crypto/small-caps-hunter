@@ -1,6 +1,6 @@
 """Paper track record. Lists are frozen when made and never edited; returns are worked out from later prices.
 
-Entry is the NEXT session's close, so nothing is bought at a price that was already known. Before costs.
+A list is dated the day it was made and bought at the first close AFTER that day, so nothing is bought at a price that was already known. Before costs.
 """
 from __future__ import annotations
 import json
@@ -55,10 +55,10 @@ def measure(l, C, r):
     by = {x["date"]: x for x in l["lists"]}
     for b in l["breakouts"]:
         if b.get("closed") or b["symbol"] not in C: continue
-        c = C[b["symbol"]].dropna(); c = c[c.index >= pd.Timestamp(b["date"])]
-        if len(c) < 3: continue
-        scale = c.iloc[0] / b["price"]                                   # later splits change adjusted prices
-        c = c.iloc[1:t["breakout_sessions"] + 2]; hit = c.iloc[1:][c.iloc[1:] < b["stop"] * scale]
+        c = C[b["symbol"]].dropna(); then = c[c.index <= pd.Timestamp(b["session"])]; c = c[c.index > pd.Timestamp(b["date"])]
+        if len(c) < 2 or not len(then): continue
+        scale = then.iloc[-1] / b["price"]                               # later splits change adjusted prices
+        c = c.iloc[:t["breakout_sessions"] + 1]; hit = c.iloc[1:][c.iloc[1:] < b["stop"] * scale]
         b["closed"] = bool(len(hit) or len(c) > t["breakout_sessions"])
         out = hit.index[0] if len(hit) else c.index[-1]
         b |= {"result": float(c[out] / c.iloc[0] - 1) * 100, "to": str(out.date()), "how": "stop" if len(hit) else "60 sessions" if b["closed"] else "open"}
