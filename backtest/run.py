@@ -112,7 +112,8 @@ def panel(got, acts, name):
         k, m = name(s, d), data.multiple(subject); i = ix.searchsorted(d)
         if m != 1: mult.setdefault(k, {}); mult[k][i] = mult[k].get(i, 1) * m
         if re.search("demerger|arrangement|spin|capital reduction|reduction of capital|amalgam", subject.lower()): soft.setdefault(k, []).append(i)
-    A, note, bonus = {}, Counter(), {}
+    A, note, seen, by = {}, Counter(), {}, {}
+    for s, d, subject, _ in acts: by.setdefault(name(s, d), []).append((ix.searchsorted(d), subject))
     for k, c in C.items():
         on = np.flatnonzero(~np.isnan(c)); f = np.ones(len(on)); todo = dict(mult.get(k, {}))
         for j in range(1, len(on)):
@@ -122,11 +123,14 @@ def panel(got, acts, name):
             elif m != 1: note["bonus or split already in price or not visible"] += 1
             elif r < .62 or r > 1.9:
                 near = next((q for q in (2, 3, 4, 5, 10, 1.5, 20) if abs(r * q - 1) < .12), None)
-                if r > 1.9 or any(abs(x - i) <= 3 for x in soft.get(k, [])): f[j] = 1 / r; note["jump from restructuring, treated as no change"] += 1
-                elif near and i - on[j - 1] < 5: f[j] = near; note["unlisted split assumed"] += 1
-                else: note["large one-day fall kept as a loss"] += 1
+                if r > 1.9 or any(abs(x - i) <= 3 for x in soft.get(k, [])): f[j] = 1 / r; note["jump from restructuring, treated as no change"] += 1; tell = "restructure"
+                elif near and i - on[j - 1] < 5: f[j] = near; note["unlisted split assumed"] += 1; tell = "assumed"
+                else: note["large one-day fall kept as a loss"] += 1; tell = "loss"
+                seen.setdefault(tell, []).append((k, str(days[i].date()), round(float(c[on[j - 1]]), 2), round(float(c[i]), 2), int(i - on[j - 1]), [t for q, t in by.get(k, []) if abs(q - i) <= 5][:2]))
         back = np.append(np.cumprod(f[::-1])[::-1][1:], 1)                                # shares multiplied after each day
         a = np.full(len(days), np.nan); a[on] = c[on] / back; A[k] = a
+    for t, v in seen.items():
+        print("SAMPLE", t, len(v)); [print("    ", z) for z in v[::max(1, len(v) // 45)]]
     print("Adjustments:", dict(note)); keys = sorted(C)
     F = lambda D: pd.DataFrame({k: D[k] for k in keys}, index=ix)
     return F(C), F(T), F(A), dict(note)
@@ -194,7 +198,7 @@ def facts(rec, A, C, acts_by):
 # ------------------------------------------------------------------ the test
 def monthly_tables(C, T, A, recs, acts, name):
     ix, x = C.index, R["titans"]; u = R["universe"]
-    form = [g[-1] for _, g in pd.Series(ix, ix).groupby([ix.year, ix.month]) if g.iloc[-1] < ix[-1]]
+    form = [g.iloc[-1] for _, g in pd.Series(ix, ix).groupby([ix.year, ix.month]) if g.iloc[-1] < ix[-1]]
     form = [d for d in form if ix.get_loc(d) >= 252]
     bon = {}
     for s, d, subject, _ in acts:
@@ -252,7 +256,7 @@ def main():
     med = T.rolling(60).median().loc[ends]; wanted = sorted(med.columns[(med >= R["universe"]["min_daily_traded_cr"]).any()])
     nse = set(data.universe(data.session())); wanted = [w for w in wanted if not re.search(r"(BEES|ETF|IETF|LIQUID)", w)]
     recs = pages(wanted, acts, name); lost = [w for w in wanted if w not in recs]; dead = [w for w in wanted if w not in nse]
-    print(f"Ever tradable: {len(wanted)}; no longer on NSE: {len(dead)}; no accounts found: {len(lost)}: {lost[:80]}")
+    print(f"Ever tradable: {len(wanted)}; no longer on NSE: {len(dead)}; no accounts found: {len(lost)}: {lost}")
     M, form, filled, pos, ix = monthly_tables(C, T, A, recs, acts, name); Av = A.to_numpy(); x = R["titans"]
 
     # checks against outside figures
