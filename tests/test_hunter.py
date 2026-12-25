@@ -91,7 +91,7 @@ def test_whole_run(monkeypatch, tmp_path):
 def test_multiple():
     m = data.multiple
     assert m("Bonus 1:1") == 2 and m("Bonus 1:2") == 1.5 and m("Dividend - Rs 5 Per Share") == 1 and m("Bonus Debentures 1:1") == 1
-    assert m("Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share") == 5 and m("Fv Split Rs.10/- To Re.1/-") == 10
+    assert m("Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share") == 5 and m("Fv Split Rs.10/- To Re.1/-") == 10 and m(" Fv Splt Frm Rs 10 To Rs 2") == 5
     assert m("Consolidation Of Shares From Re 1/- To Rs 10/-") == pytest.approx(.1) and m("Annual General Meeting/Dividend - Rs 2 Per Share/Bonus 3:1") == 4
 
 

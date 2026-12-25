@@ -34,7 +34,10 @@ def get(s, url, tries=3, **kw):
 
 
 def universe(s):
-    r = get(s, "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv")
+    for n in range(5):
+        r = get(s, "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv")
+        if r is not None and r.ok: break
+        time.sleep(15 * (n + 1)); s = session()
     if r is None or not r.ok: raise RuntimeError("NSE stock list unavailable")
     d = pd.read_csv(io.StringIO(r.text)); d.columns = [c.strip() for c in d.columns]
     d = d[d["SERIES"].str.strip().isin(["EQ", "BE"])]
@@ -97,7 +100,7 @@ def multiple(subject):
     """Shares after / shares before for a bonus, split or consolidation described in NSE's words. 1 = no change."""
     t, n = subject.lower(), r"(\d+(?:\.\d+)?)"; m = 1.0
     if (b := re.search(rf"bonus[^0-9]{{0,25}}{n}\s*:\s*{n}", t)) and not re.search("debenture|ncd|preference", t): m *= (float(b[1]) + float(b[2])) / float(b[2])
-    if (x := re.search(rf"(?:split|sub-?\s*division|consolidation).*?r[se]\.?\s*{n}.*?\bto\b.*?r[se]\.?\s*{n}", t)) and float(x[2]) > 0: m *= float(x[1]) / float(x[2])
+    if (x := re.search(rf"(?:split|splt|spl\b|sub-?\s*division|consolidation).*?r[se]\.?\s*{n}.*?\bto\b.*?r[se]\.?\s*{n}", t)) and float(x[2]) > 0: m *= float(x[1]) / float(x[2])
     return m
 
 

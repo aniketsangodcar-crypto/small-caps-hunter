@@ -107,11 +107,13 @@ def panel(got, acts, name):
             if (s, d.year, d.month) not in memo and name(s, pd.Timestamp(d.year, d.month, 1)) == name(s, pd.Timestamp(d.year, d.month, 1) + pd.offsets.MonthEnd(0)): memo[(s, d.year, d.month)] = key
             if key not in C: C[key] = np.full(len(days), np.nan, "f4"); T[key] = np.zeros(len(days), "f4")
             if v >= T[key][i]: C[key][i], T[key][i] = c, v
-    ix = pd.DatetimeIndex(days); mult, soft = {}, {}
+    ix = pd.DatetimeIndex(days); mult, soft, spun, payout = {}, {}, {}, {}
     for s, d, subject, _ in acts:
         k, m = name(s, d), data.multiple(subject); i = ix.searchsorted(d)
         if m != 1: mult.setdefault(k, {}); mult[k][i] = mult[k].get(i, 1) * m
-        if re.search("demerger|arrangement|spin|capital reduction|reduction of capital|amalgam", subject.lower()): soft.setdefault(k, []).append(i)
+        if re.search("demerger|arrangement|spin|capital reduction|reduction of capital|amalgam|rights", subject.lower()): soft.setdefault(k, []).append(i)
+        if re.search("demerger|scheme of arrangement|spin", subject.lower()): spun.setdefault(k, set()).add(i)
+        for v in re.findall(r"dividend[^0-9]{0,15}(\d+(?:\.\d+)?)\s*(?:/-)?\s*per", subject.lower()): payout.setdefault(k, []).append((i, float(v)))
     A, note, seen, by = {}, Counter(), {}, {}
     for s, d, subject, _ in acts: by.setdefault(name(s, d), []).append((ix.searchsorted(d), subject))
     for k, c in C.items():
@@ -121,6 +123,9 @@ def panel(got, acts, name):
             due = [x for x in todo if on[j - 1] < x <= i]; m = math.prod(todo.pop(x) for x in due) if due else 1
             if data.explained(r, m): f[j] = m; note["bonus or split applied"] += 1
             elif m != 1: note["bonus or split already in price or not visible"] += 1
+            elif max(c[on[j]], c[on[j - 1]]) < 1: pass                                     # 5 and 10 paise prices: leave as they are
+            elif r < .9 and i in spun.get(k, ()): f[j] = 1 / r; note["demerger day, treated as no change"] += 1
+            elif r < .62 and any(on[j - 1] < x <= i and v > .25 * c[on[j - 1]] for x, v in payout.get(k, [])): f[j] = 1 / r; note["very large dividend, treated as no change"] += 1
             elif r < .62 or r > 1.9:
                 near = next((q for q in (2, 3, 4, 5, 10, 1.5, 20) if abs(r * q - 1) < .12), None)
                 if r > 1.9 or any(abs(x - i) <= 3 for x in soft.get(k, [])): f[j] = 1 / r; note["jump from restructuring, treated as no change"] += 1; tell = "restructure"
@@ -202,7 +207,7 @@ def monthly_tables(C, T, A, recs, acts, name):
     form = [d for d in form if ix.get_loc(d) >= 252]
     bon = {}
     for s, d, subject, _ in acts:
-        b = data.multiple(re.sub(r"(?i)(face value|fv)?\s*(split|sub-?\s*division|consolidation).*", "", subject))
+        b = data.multiple(re.sub(r"(?i)(face value|fv)?\s*(split|splt|spl\b|sub-?\s*division|consolidation).*", "", subject))
         if b != 1: bon.setdefault(name(s, d), []).append((d, b))
     F = {k: facts(v, A[k], C[k], bon.get(k, [])) for k, v in recs.items() if k in A}
     Av, Tv, cols = A.to_numpy(), T.to_numpy(), list(A.columns); pos = {k: i for i, k in enumerate(cols)}
@@ -254,7 +259,7 @@ def main():
     C, T, A, note = panel(got, acts, name); print("Panel", A.shape, A.index[0].date(), A.index[-1].date())
     ends = [g.iloc[-1] for _, g in pd.Series(A.index, A.index).groupby([A.index.year, A.index.month])]
     med = T.rolling(60).median().loc[ends]; wanted = sorted(med.columns[(med >= R["universe"]["min_daily_traded_cr"]).any()])
-    nse = set(data.universe(data.session())); wanted = [w for w in wanted if not re.search(r"(BEES|ETF|IETF|LIQUID)", w)]
+    nse = set(keep("nse", lambda: data.universe(data.session()))); wanted = [w for w in wanted if not re.search(r"(BEES|ETF|IETF|LIQUID)|-RE\d*$", w)]
     recs = pages(wanted, acts, name); lost = [w for w in wanted if w not in recs]; dead = [w for w in wanted if w not in nse]
     print(f"Ever tradable: {len(wanted)}; no longer on NSE: {len(dead)}; no accounts found: {len(lost)}: {lost}")
     M, form, filled, pos, ix = monthly_tables(C, T, A, recs, acts, name); Av = A.to_numpy(); x = R["titans"]

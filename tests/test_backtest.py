@@ -42,7 +42,7 @@ def test_whole_backtest_offline(monkeypatch, tmp_path):
     for i, s in enumerate(names):
         r = data.parse(page(s, 1.05), s); r["mcap"], r["price"] = 600., float(px[~np.isnan(px[:, i]), i][-1])
         r["years"] = [f"Mar {y}" for y in range(2010, 2021)]; r["bs"]["labels"] = r["years"]; r["pl"]["sales"] = [400. + 20 * i] * 11; recs[s] = r
-    monkeypatch.setattr(b, "keep", lambda k, f: {"renames": {}, "actions": [], "raw": got}[k]); monkeypatch.setattr(b.data, "universe", lambda s: {s: s for s in names if s != "S05"})
+    monkeypatch.setattr(b, "keep", lambda k, f: {"renames": {}, "actions": [], "raw": got, "nse": {s: s for s in names if s != "S05"}}[k]); monkeypatch.setattr(b.data, "universe", lambda s: {s: s for s in names if s != "S05"})
     monkeypatch.setattr(b, "pages", lambda *a: recs); monkeypatch.setattr(b, "OUT", tmp_path / "b.json")
     def dl(t, **k):
         if isinstance(t, str): return pd.DataFrame({"Close": np.linspace(100, 200, len(ix))}, ix)
