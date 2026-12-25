@@ -263,7 +263,7 @@ def main():
     now = ix[-1]; e = [(k, facts(recs[k], A[k], C[k], [])[0][-1][3] * A[k].dropna().iloc[-1] / recs[k]["mcap"]) for k in recs if k in A and k in nse and recs[k].get("mcap") and recs[k]["years"] and facts(recs[k], A[k], C[k], [])[0] and facts(recs[k], A[k], C[k], [])[0][-1][3]]
     q = pd.Series(dict(e)); print("Size check, ours / Screener's today:", q.quantile([.05, .25, .5, .75, .95]).round(2).tolist())
     import yfinance as yf
-    rng = np.random.default_rng(5); some = sorted(rng.choice([k for k in recs if k in nse and k in A], 250, replace=False)); Y = yf.download([k + ".NS" for k in some], start="2011-01-01", auto_adjust=False, progress=False)["Close"]
+    rng = np.random.default_rng(5); live = [k for k in recs if k in nse and k in A]; some = sorted(rng.choice(live, min(250, len(live)), replace=False)); Y = yf.download([k + ".NS" for k in some], start="2011-01-01", auto_adjust=False, progress=False)["Close"]
     Y.index = pd.to_datetime(Y.index).tz_localize(None); Y = Y.rename(columns=lambda c: c[:-3]); mine, theirs = [], []
     for k in some:
         if k not in Y: continue
