@@ -38,5 +38,6 @@ compared with every eligible stock. They are before costs. Old entries are never
 
 - Yahoo and Screener can be wrong or late. Accounts can be up to a week old, so check the company's filing.
 - Very small companies can be hard to sell, and gaps can jump past an exit price.
+- Promoter pledges come from Screener's quarterly figure, so a pledge made since then is missed until the next filing.
 - NSE main-board stocks only: no SME or BSE-only companies.
 - Changing `rules.yaml` changes later lists, so judge the record from the date of the last change.
