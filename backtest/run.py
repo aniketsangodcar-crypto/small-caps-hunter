@@ -26,6 +26,10 @@ START, COST, LAG, STALE = "2010-11-15", .005, 3, 18                      # cost 
 OUT = ROOT / "site" / "backtest.json"
 
 
+RENAMED = {"PHILIPCARB": "PCBL", "BURGERKING": "RBA", "RUCHISOYA": "PATANJALI", "WABCOINDIA": "ZFCVINDIA", "SHRIRAMEPC": "SEPC", "PDSMFL": "PDSL", "GULFOILCOR": "GOCLCORP"}
+FUNDS = r"GOLD|SILV|NIFTY|NIF|SENSEX|BETA|CASE|^MO(?!NNET)|^HDFC|^ICICI|^SBI|^GROWW|^MID|^SMALL|^LOWVOL|^TOP|^NEXT50|ADD$|360$|^MAHK|^MAFANG|^MAKEINDIA|^MASPTOP|^(ALPHA|CHEMICAL|DEFENCE|ENERGY|EVINDIA|IT|METAL|PSUBANK|SML100)$"
+
+
 def keep(name, make):
     f = KEEP / f"{name}.pkl.gz"
     if f.exists(): return pickle.load(gzip.open(f, "rb"))
@@ -226,7 +230,7 @@ def monthly_tables(C, T, A, recs, acts, name):
     return pd.DataFrame(rows), form, filled, pos, ix
 
 
-def simulate(picks, form, filled, pos, ix, Av, every=1, dead=0.0):
+def simulate(picks, form, filled, pos, ix, Av, every=1, dead=0.0, cost=COST):
     """Equal weight, bought and sold at the close after each list date. Returns monthly gross and net returns."""
     out, w, contrib, turn, gone = [], {}, Counter(), [], 0
     for n, d in enumerate(form[:-1]):
@@ -234,7 +238,7 @@ def simulate(picks, form, filled, pos, ix, Av, every=1, dead=0.0):
         fee = 0
         if n % every == 0 or not w:
             p = [s for s in picks.get(d, []) if s in pos]; new = {s: 1 / len(p) for s in p} if p else {}
-            t = sum(abs(new.get(s, 0) - w.get(s, 0)) for s in set(new) | set(w)); fee = t * COST; turn.append(t / 2); w = new
+            t = sum(abs(new.get(s, 0) - w.get(s, 0)) for s in set(new) | set(w)); fee = t * cost; turn.append(t / 2); w = new
         if not w: out.append((form[n + 1], 0., 0.)); continue
         g = {}
         for s in w:
@@ -255,12 +259,16 @@ def stats(r):
 
 
 def main():
-    ch = keep("renames", renames); name = latest_name(ch); acts = keep("actions", all_actions); got = keep("raw", raw_prices)
+    ch = keep("renames", renames)
+    for a, b in RENAMED.items():
+        if a not in ch: ch[a] = [(pd.Timestamp("2099-01-01"), b, "")]
+        else: print("rename already listed:", a, ch[a])
+    name = latest_name(ch); acts = keep("actions", all_actions); got = keep("raw", raw_prices)
     C, T, A, note = panel(got, acts, name); print("Panel", A.shape, A.index[0].date(), A.index[-1].date())
     ends = [g.iloc[-1] for _, g in pd.Series(A.index, A.index).groupby([A.index.year, A.index.month])]
     med = T.rolling(60).median().loc[ends]; wanted = sorted(med.columns[(med >= R["universe"]["min_daily_traded_cr"]).any()])
     nse = set(keep("nse", lambda: data.universe(data.session()))); wanted = [w for w in wanted if not re.search(r"(BEES|ETF|IETF|LIQUID)|-RE\d*$", w)]
-    recs = pages(wanted, acts, name); lost = [w for w in wanted if w not in recs]; dead = [w for w in wanted if w not in nse]
+    recs = pages(wanted, acts, name); wanted = [w for w in wanted if w in recs or not re.search(FUNDS, w)]; lost = [w for w in wanted if w not in recs]; dead = [w for w in wanted if w not in nse]
     print(f"Ever tradable: {len(wanted)}; no longer on NSE: {len(dead)}; no accounts found: {len(lost)}: {lost}")
     M, form, filled, pos, ix = monthly_tables(C, T, A, recs, acts, name); Av = A.to_numpy(); x = R["titans"]
 
@@ -272,7 +280,7 @@ def main():
     Y.index = pd.to_datetime(Y.index).tz_localize(None); Y = Y.rename(columns=lambda c: c[:-3]); mine, theirs = [], []
     for k in some:
         if k not in Y: continue
-        z = pd.concat([A[k], Y[k]], axis=1).dropna(); z = z.iloc[::-252].iloc[::-1]
+        z = pd.concat([A[k], Y[k]], axis=1, sort=True).dropna(); z = z.iloc[::-252].iloc[::-1]
         if len(z) > 2: g = z / z.shift(1); mine += g.iloc[1:, 0].tolist(); theirs += g.iloc[1:, 1].tolist()
     ratio = np.array(mine) / np.array(theirs); agree = float((abs(ratio - 1) < .05).mean()) * 100; print(f"One-year returns agreeing with Yahoo within 5%: {agree:.1f}% of {len(ratio)}")
 
@@ -300,6 +308,10 @@ def main():
                     "halves": [[stats(v.iloc[p])["cagr"] for v in (t.net, a.gross)] for p in (slice(0, half), slice(half, None))],
                     "best": [[k, recs[k]["name"], round(v * 100, 1)] for k, v in c.most_common(10)], "worst": [[k, recs[k]["name"], round(v * 100, 1)] for k, v in c.most_common()[:-6:-1]],
                     "without_best10": stats(sim(top(cheap[~cheap.s.isin(best)]), late).net)["cagr"]}
+    res["tests"]["net_at_1pct"] = stats(sim(top(cheap), late, cost=.01).net)["cagr"]
+    span = late[11]; cut = lambda f: stats(f.net[f.index > span])                              # yearly version started in each of the 12 months, same period
+    tr = [cut(sim(top(cheap), late[o:], every=12)) for o in range(12)]; cg = sorted(z["cagr"] for z in tr)
+    res["tests"]["yearly_starts"] = {"from": str(span.date()), "low": cg[0], "middle": float(np.median(cg)), "high": cg[-1], "monthly_same_period": cut(t)["cagr"], "small_all_same_period": stats(a.gross[a.index > span])["cagr"], "by_month": {late[o].strftime("%b"): z["cagr"] for o, z in enumerate(tr)}}
     pr = np.random.default_rng(7); G = {d: g.s.to_numpy() for d, g in known.groupby("d")}
     rand = [stats(sim({d: pr.choice(v, min(25, len(v)), replace=False).tolist() for d, v in G.items()}, late).gross)["cagr"] for _ in range(300)]
     res["tests"]["random_gross_cagr"] = {str(q): float(np.percentile(rand, q)) for q in (5, 50, 95)}; res["tests"]["beats_random"] = float((np.array(rand) < stats(t.gross)["cagr"]).mean()) * 100
@@ -310,7 +322,7 @@ def main():
     OUT.write_text(json.dumps(clean(res), separators=(",", ":")))
     show = clean({k: v for k, v in res.items() if k != "curve"}); print("RESULT", json.dumps(show, indent=None))
     # a sample to check by hand
-    z = cheap[cheap.s.isin(["UFLEX", "NILKAMAL", "DBOL"]) & (cheap.d.dt.month == 6)]; print(z.round(3).to_string())
+    z = cheap[cheap.s.isin(["UFLEX", "NILKAMAL", "DBOL"]) & (cheap.d.dt.month == 6)]; print(z.to_string())
 
 
 if __name__ == "__main__": main()
