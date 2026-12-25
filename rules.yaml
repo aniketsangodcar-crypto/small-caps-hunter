@@ -27,6 +27,12 @@ growth:                         # early growers
   max_debt_to_equity: 1.0
   max_dilution_3y: 25           # % rise in share count proxy
   max_other_income_share: 40    # % of profit before tax
+  above_200_day_average: true   # not in a downtrend (skipped for new listings)
+titans:                         # O'Shaughnessy's Tiny Titans, sizes set for India on 25 Dec 2026 BEFORE any backtest was run
+  min_mcap_cr: 200
+  max_mcap_cr: 2300
+  max_price_to_sales: 1.0
+  picks: 25                     # highest 52-week price change; no industry limit, as in the original
 breakout:
   picks: 25
   base_sessions: 120            # a new high against this many earlier closes

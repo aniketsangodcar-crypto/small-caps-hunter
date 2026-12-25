@@ -74,12 +74,14 @@ def price_facts(c, v, r):
     """Momentum, trend and breakout state from daily closes."""
     d = pd.DataFrame({"c": c, "v": v}).dropna(subset=["c"]); c, v = d["c"], d["v"].fillna(0)
     n = len(c); last = c.iloc[-1]
-    f = {"price": last, "date": c.index[-1], "ret6": None, "adj6": None, "adj12": None, "from_high": (last / c.tail(250).max() - 1) * 100, "state": None}
+    f = {"price": last, "date": c.index[-1], "ret6": None, "adj6": None, "adj12": None, "ret12": None, "falling": None, "from_high": (last / c.tail(250).max() - 1) * 100, "state": None}
     if n >= 127:
         vol = c.pct_change().tail(250).std() * math.sqrt(21)
         f["ret6"] = (last / c.iloc[-127] - 1) * 100
         if vol > 0: f["adj6"] = (last / c.iloc[-127] - 1) / vol
         if n >= 253 and vol > 0: f["adj12"] = (c.iloc[-22] / c.iloc[-253] - 1) / vol      # 12 months, skipping the latest
+    if n >= 253: f["ret12"] = (last / c.iloc[-253] - 1) * 100
+    if n >= 200: f["falling"] = last < c.tail(200).mean()
     if n >= 222:
         ma = c.rolling(200).mean()
         trend = last > ma.iloc[-1] > ma.iloc[-22]
@@ -141,7 +143,8 @@ def growth(rows, r):
                   "not profitable now" if a["np"] <= 0 or (ok(ttm) and ttm <= 0) or nq[0][1] <= 0 else "sales growing too slowly" if gr < x["min_quarter_sales_growth"] else
                   "low return on capital" if rec["roce"] < x["min_roce"] else "debt too high" if a["de"] > x["max_debt_to_equity"] else
                   "negative cash flow over 3 years" if a["cfo3"] < 0 else "many new shares issued" if (a["dilution"] or 0) > x["max_dilution_3y"] else
-                  "profit leans on other income" if ok(oi) and ok(pbt) and pbt > 0 and oi / pbt * 100 > x["max_other_income_share"] else None)
+                  "profit leans on other income" if ok(oi) and ok(pbt) and pbt > 0 and oi / pbt * 100 > x["max_other_income_share"] else
+                  "share price in a downtrend" if x["above_200_day_average"] and s["falling"] else None)
         if reason: why[s["symbol"]] = reason; continue
         keep.append({"symbol": s["symbol"], "industry": s["industry"], "g": gr, "pg": sum(q[1] - q[2] for q in nq) / max(sum(abs(q[2]) for q in nq), 1),
                      "c3": a["sales_cagr3"], "roce": rec["roce"], "dr": rec["roce"] - st.mean(hist[-4:-1] or hist),
@@ -153,6 +156,20 @@ def growth(rows, r):
     d["Return on capital"] = (rank(d.roce) + rank(d.dr)) / 2
     d["Price paid"] = rank(d.ey)
     return finish(d, ["Growing now", "Grew before", "Return on capital", "Price paid"], x) + (why,)
+
+
+def titans(rows, r):
+    """Tiny Titans: price-to-sales below 1, then the strongest 52-week price change."""
+    x, why, keep = r["titans"], {}, []
+    for s in rows:
+        rec = s["rec"]; sales = rec["ttm"].get("sales"); sales = sales if ok(sales) else (rec["pl"]["sales"] or [None])[-1]
+        s["ps"] = ratio(s["mcap"], sales)
+        reason = ("no sales figure" if s["ps"] is None else "price-to-sales of 1 or more" if s["ps"] >= x["max_price_to_sales"] else
+                  "under a year of prices" if not ok(s["ret12"]) else None)
+        if reason: why[s["symbol"]] = reason
+        else: keep.append(s)
+    keep.sort(key=lambda s: (-s["ret12"], s["symbol"]))
+    return [s["symbol"] for s in keep], [s["symbol"] for s in keep[:x["picks"]]], why
 
 
 def finish(d, parts, x):

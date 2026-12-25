@@ -32,10 +32,11 @@ def average(C, syms, day, end=None):
     return (sum(v) / len(v) - 1) * 100 if v else None
 
 
-def add(l, day, picks, everyone, broke):
+def add(l, day, picks, everyone, broke, rules=None):
     """One frozen list per hunt per calendar month, and each breakout once per 60 days."""
-    if picks and not any(x["date"][:7] == day[:7] for x in l["lists"]):
-        l["lists"].append({"date": day, "picks": picks, "all": sorted(everyone)})
+    done = {h for x in l["lists"] if x["date"][:7] == day[:7] for h in x["picks"]}
+    if new := {h: p for h, p in picks.items() if h not in done}:
+        l["lists"].append({"date": day, "picks": new, "all": sorted(everyone)} | ({"rules": rules} if rules else {}))
     for b in broke:
         if not any(o["symbol"] == b["symbol"] and (pd.Timestamp(day) - pd.Timestamp(o["date"])).days < 60 for o in l["breakouts"]):
             l["breakouts"].append({"date": day, **b})

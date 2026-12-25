@@ -2,7 +2,7 @@ name: Backtest
 on:
   push:
     branches: [main]
-    paths: ["backtest/**", ".github/workflows/backtest.yml"]
+    paths: ["backtest/*.py", ".github/workflows/backtest.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,4 +20,30 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt
-      - run: python backtest/probe.py
+      - run: python backtest/probe.py || true
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: companies-bt-${{ github.run_id }}
+          restore-keys: companies-
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache/bt
+          key: history-${{ github.run_id }}
+          restore-keys: history-
+      - run: python -m pytest -q
+      - run: python -m backtest.run
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('cache/bt/*.gz') != ''
+        with:
+          path: cache/bt
+          key: history-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save the result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/backtest.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Backtest result"
+          git pull --rebase --autostash
+          git push

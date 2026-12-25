@@ -88,7 +88,26 @@ def test_whole_run(monkeypatch, tmp_path):
     assert len(list((tmp_path / "data/s").glob("*.json"))) == 60
 
 
+def test_multiple():
+    m = data.multiple
+    assert m("Bonus 1:1") == 2 and m("Bonus 1:2") == 1.5 and m("Dividend - Rs 5 Per Share") == 1 and m("Bonus Debentures 1:1") == 1
+    assert m("Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share") == 5 and m("Fv Split Rs.10/- To Re.1/-") == 10
+    assert m("Consolidation Of Shares From Re 1/- To Rs 10/-") == pytest.approx(.1) and m("Annual General Meeting/Dividend - Rs 2 Per Share/Bonus 3:1") == 4
+
+
 def test_top_up_handles_a_split():
-    i = pd.to_datetime(["2026-12-22", "2026-12-23"]); d = pd.Timestamp("2026-12-24")
-    C, V = data.top_up(pd.DataFrame({"A": [100., 100], "B": [50., 50]}, i), pd.DataFrame({"A": [10., 10], "B": [5., 5]}, i), {d: {"A": (51, 50, 30), "B": (51, 50, 6)}, i[1]: None})
-    assert list(C["A"]) == [50, 50, 51] and list(V["A"]) == [20, 20, 30] and list(C["B"]) == [50, 50, 51]
+    i = pd.to_datetime(["2026-12-22", "2026-12-23"]); d = pd.Timestamp("2026-12-24"); P = lambda: (pd.DataFrame({"A": [100., 100], "B": [50., 50]}, i), pd.DataFrame({"A": [10., 10], "B": [5., 5]}, i))
+    C, V = data.top_up(*P(), {d: {"A": (51, 30), "B": (51, 6)}, i[1]: None}, [("A", d, "Bonus 1:1", ""), ("B", d, "Bonus 1:1", "")])
+    assert list(C["A"]) == [50, 50, 51] and list(V["A"]) == [20, 20, 30]
+    assert list(C["B"]) == [50, 50, 51]                                                    # Yahoo had already adjusted this one
+
+
+def test_titans():
+    cache, C, V = world(); rows, _ = hunts.build_rows(cache, C, V, {s: 300 + 20 * i for i, s in enumerate(cache)}, R | {"universe": {"min_mcap_cr": 200, "max_mcap_cr": 2300}}, set())
+    ok, p, why = hunts.titans(rows, R); f = {x["symbol"]: x for x in rows}
+    assert len(p) == min(25, len(ok)) and all(f[s]["ps"] < 1 for s in ok) and p == sorted(p, key=lambda s: -f[s]["ret12"]) and "price-to-sales of 1 or more" in why.values()
+
+
+def test_new_hunt_joins_the_record_without_touching_the_old_list():
+    l = {"lists": [], "breakouts": []}; track.add(l, "2026-12-25", {"steady": ["A"]}, {"A"}, []); track.add(l, "2026-12-26", {"steady": ["B"], "titans": ["C"]}, {"C"}, [])
+    assert [x["picks"] for x in l["lists"]] == [{"steady": ["A"]}, {"titans": ["C"]}]

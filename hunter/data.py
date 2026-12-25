@@ -1,6 +1,6 @@
 """Everything that touches the network. Nothing here is shared with any other repo."""
 from __future__ import annotations
-import gzip, io, json, re, time, zipfile
+import gzip, io, json, math, re, time, zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -84,25 +84,53 @@ def prices(symbols, chunk=100):
 
 
 def nse_day(s, d):
-    """NSE's official daily file: {symbol: (close, previous close, volume)}, or None if there was no session."""
+    """NSE's official daily file: {symbol: (close, volume)}, or None if there was no session."""
     r = get(s, f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d:%Y%m%d}_F_0000.csv.zip", tries=2)
     if r is None or not r.ok or not r.content.startswith(b"PK"): return None
     z = zipfile.ZipFile(io.BytesIO(r.content)); t = pd.read_csv(z.open(z.namelist()[0]))
     t = t[t["SctySrs"].isin(["EQ", "BE"])]
-    return {a: (b, c, v) for a, b, c, v in zip(t["TckrSymb"], t["ClsPric"], t["PrvsClsgPric"], t["TtlTradgVol"])}
+    return {a: (b, v) for a, b, v in zip(t["TckrSymb"], t["ClsPric"], t["TtlTradgVol"])}
 
 
-def top_up(C, V, days):
-    """Add sessions Yahoo has not loaded yet. NSE's previous close is already split-adjusted, so it rescales the history."""
+def multiple(subject):
+    """Shares after / shares before for a bonus, split or consolidation described in NSE's words. 1 = no change."""
+    t, n = subject.lower(), r"(\d+(?:\.\d+)?)"; m = 1.0
+    if (b := re.search(rf"bonus[^0-9]{{0,25}}{n}\s*:\s*{n}", t)) and not re.search("debenture|ncd|preference", t): m *= (float(b[1]) + float(b[2])) / float(b[2])
+    if (x := re.search(rf"(?:split|sub-?\s*division|consolidation).*?r[se]\.?\s*{n}.*?\bto\b.*?r[se]\.?\s*{n}", t)) and float(x[2]) > 0: m *= float(x[1]) / float(x[2])
+    return m
+
+
+def explained(ratio, m):
+    """True when a one-day price ratio fits an m-for-1 action better than it fits no action."""
+    return m != 1 and ratio > 0 and abs(math.log(ratio * m)) < abs(math.log(ratio))
+
+
+def actions(n, start, end):
+    """NSE corporate actions between two dates: [(symbol, ex-date, subject, name)]. n is an nse_session()."""
+    r = get(n, f"https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date={start:%d-%m-%Y}&to_date={end:%d-%m-%Y}", headers=NSE)
+    return [(x["symbol"].strip(), pd.to_datetime(x["exDate"], format="%d-%b-%Y"), x["subject"], x.get("comp") or "") for x in r.json() if x.get("exDate") not in (None, "-")]
+
+
+NSE = {"Referer": "https://www.nseindia.com/", "Accept": "application/json"}
+
+
+def nse_session():
+    n = session(); get(n, "https://www.nseindia.com/", tries=1); return n
+
+
+def top_up(C, V, days, acts=()):
+    """Add sessions Yahoo has not loaded yet, rescaling the history when a split or bonus took effect that day."""
+    mult = {}
+    for x, d, subject, _ in acts: mult[(x, d)] = mult.get((x, d), 1) * multiple(subject)
     for d in sorted(days):
         q = days[d]
         if not q or d <= C.index[-1]: continue
         C, V = C.copy(), V.copy(); new, vol = {}, {}
         for x in C.columns:
             if x not in q: continue
-            close, prev, v = q[x]; c = C[x].dropna()
-            if len(c) and c.index[-1] == C.index[-1] and prev > 0 and abs(prev / c.iloc[-1] - 1) > .03:
-                k = prev / c.iloc[-1]; C[x] *= k; V[x] = V[x] / k
+            close, v = q[x]; c = C[x].dropna()
+            k = mult.get((x, d), 1)
+            if len(c) and explained(close / c.iloc[-1], k): C[x] /= k; V[x] *= k
             new[x], vol[x] = close, v
         C.loc[d], V.loc[d] = pd.Series(new, dtype=float), pd.Series(vol, dtype=float)
         print(f"Added {len(new)} prices for {d.date()} from NSE")
@@ -112,7 +140,10 @@ def top_up(C, V, days):
 def latest_sessions(s, C, V):
     now = datetime.now(IST).replace(tzinfo=None)
     todo = [d for d in pd.bdate_range(C.index[-1] + pd.Timedelta(days=1), now.date())]
-    return top_up(C, V, {d: nse_day(s, d) for d in todo[-10:]})
+    todo = todo[-10:]
+    try: acts = actions(nse_session(), todo[0], todo[-1]) if todo else []
+    except Exception as e: print("  corporate actions not available:", e); acts = []
+    return top_up(C, V, {d: nse_day(s, d) for d in todo}, acts)
 
 
 # ------------------------------------------------------------------ Screener.in
@@ -164,7 +195,7 @@ def parse(html, sym):
     return {"symbol": sym, "name": h1.get_text(strip=True) if h1 else sym, "fetched": datetime.now(IST).isoformat(timespec="seconds"),
             "industry": [a.get_text(strip=True) for a in soup.select("#peers a[href*='/market/']")],
             "lender_layout": bool(pick(pl, "financing profit")), "price": top.get("Current Price"), "mcap": top.get("Market Cap"),
-            "pe": top.get("Stock P/E"), "roce": top.get("ROCE"), "roe": top.get("ROE"), "pledge": pledge,
+            "pe": top.get("Stock P/E"), "face": top.get("Face Value"), "roce": top.get("ROCE"), "roe": top.get("ROE"), "pledge": pledge,
             "years": [h[i] for i in yr], "pl": {k: [v[i] for i in yr] if v else [] for k, v in P.items()},
             "ttm": {k: v[h.index("TTM")] if v and "TTM" in h else None for k, v in P.items()},
             "q": {"labels": qh, "sales": pick(q, "sales", "revenue"), "net_profit": pick(q, "net profit")},
@@ -203,7 +234,7 @@ def refresh(s, cache, symbols, C, rules, minutes):
     for x in symbols:
         rec = cache.get(x)
         if not rec: need.append((0, "", x)); continue
-        m = live_mcap(rec, C[x]); near = m and u["min_mcap_cr"] * .8 <= m <= u["max_mcap_cr"] * 1.2
+        m = live_mcap(rec, C[x]); near = m and rules["titans"]["min_mcap_cr"] * .8 <= m <= u["max_mcap_cr"] * 1.2
         age = (now - datetime.fromisoformat(rec["fetched"])).total_seconds() / 86400
         if age > d["fresh_days_in_range" if near else "fresh_days_other"]: need.append((1 if near else 2, rec["fetched"], x))
     print(f"Company pages: {len(symbols)} wanted, {len(need)} to fetch")
