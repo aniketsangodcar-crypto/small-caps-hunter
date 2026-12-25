@@ -1,0 +1,23 @@
+name: Backtest
+on:
+  push:
+    branches: [main]
+    paths: ["backtest/**", ".github/workflows/backtest.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: backtest
+  cancel-in-progress: false
+env:
+  PYTHONUNBUFFERED: "1"
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt
+      - run: python backtest/probe.py
