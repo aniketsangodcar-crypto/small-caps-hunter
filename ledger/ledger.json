@@ -583,7 +583,15 @@
     "ZAGGLE",
     "ZIMLAB",
     "ZOTA"
-   ]
+   ],
+   "result": {
+    "steady": -0.86,
+    "growth": -1.26,
+    "All eligible": -0.64
+   },
+   "missing": [],
+   "to": "2026-12-29",
+   "closed": false
   },
   {
    "date": "2026-12-25",
@@ -926,7 +934,14 @@
     "ZAGGLE",
     "ZIMLAB"
    ],
-   "rules": "bf7b0eda"
+   "rules": "bf7b0eda",
+   "result": {
+    "titans": -0.59,
+    "All eligible": -0.66
+   },
+   "missing": [],
+   "to": "2026-12-29",
+   "closed": false
   }
  ],
  "breakouts": [
@@ -936,7 +951,12 @@
    "session": "2026-12-24",
    "price": 4835.9,
    "level": 4562.8,
-   "stop": 4352.31
+   "stop": 4352.31,
+   "closed": false,
+   "result": -1.55,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -944,7 +964,12 @@
    "session": "2026-12-24",
    "price": 182.18,
    "level": 178.35,
-   "stop": 163.96
+   "stop": 163.96,
+   "closed": false,
+   "result": 0.87,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -952,7 +977,12 @@
    "session": "2026-12-24",
    "price": 424.75,
    "level": 414.3,
-   "stop": 382.28
+   "stop": 382.28,
+   "closed": false,
+   "result": -2.15,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -960,7 +990,12 @@
    "session": "2026-12-24",
    "price": 172.79,
    "level": 160.34,
-   "stop": 155.51
+   "stop": 155.51,
+   "closed": false,
+   "result": -0.84,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -968,7 +1003,12 @@
    "session": "2026-12-24",
    "price": 474.2,
    "level": 460.25,
-   "stop": 426.78
+   "stop": 426.78,
+   "closed": false,
+   "result": -0.64,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -976,7 +1016,12 @@
    "session": "2026-12-24",
    "price": 1409.7,
    "level": 1390.4,
-   "stop": 1268.73
+   "stop": 1268.73,
+   "closed": false,
+   "result": -2.12,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -984,7 +1029,12 @@
    "session": "2026-12-24",
    "price": 509.8,
    "level": 474.5,
-   "stop": 458.82
+   "stop": 458.82,
+   "closed": false,
+   "result": 0.59,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -992,7 +1042,12 @@
    "session": "2026-12-24",
    "price": 670.45,
    "level": 669.1,
-   "stop": 603.41
+   "stop": 603.41,
+   "closed": false,
+   "result": 1.97,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-25",
@@ -1000,7 +1055,12 @@
    "session": "2026-12-24",
    "price": 1543.3,
    "level": 1533.8,
-   "stop": 1388.97
+   "stop": 1388.97,
+   "closed": false,
+   "result": -2.7,
+   "to": "2026-12-29",
+   "how": "open",
+   "average": -0.66
   },
   {
    "date": "2026-12-29",
@@ -1009,6 +1069,22 @@
    "price": 499.25,
    "level": 497.5,
    "stop": 449.32
+  },
+  {
+   "date": "2026-12-30",
+   "symbol": "EIMCOELECO",
+   "session": "2026-12-29",
+   "price": 2976.2,
+   "level": 2910.7,
+   "stop": 2725.5
+  },
+  {
+   "date": "2026-12-30",
+   "symbol": "IVALUE",
+   "session": "2026-12-29",
+   "price": 333.08,
+   "level": 323.42,
+   "stop": 299.77
   }
  ]
 }
