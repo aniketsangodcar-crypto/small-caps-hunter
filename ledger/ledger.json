@@ -585,12 +585,12 @@
     "ZOTA"
    ],
    "result": {
-    "steady": -0.86,
-    "growth": -1.26,
-    "All eligible": -0.64
+    "steady": -2.74,
+    "growth": -4.54,
+    "All eligible": -3.13
    },
    "missing": [],
-   "to": "2026-12-29",
+   "to": "2026-12-30",
    "closed": false
   },
   {
@@ -936,11 +936,11 @@
    ],
    "rules": "bf7b0eda",
    "result": {
-    "titans": -0.59,
-    "All eligible": -0.66
+    "titans": -2.38,
+    "All eligible": -3.25
    },
    "missing": [],
-   "to": "2026-12-29",
+   "to": "2026-12-30",
    "closed": false
   }
  ],
@@ -953,10 +953,10 @@
    "level": 4562.8,
    "stop": 4352.31,
    "closed": false,
-   "result": -1.55,
-   "to": "2026-12-29",
+   "result": 1.66,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -966,10 +966,10 @@
    "level": 178.35,
    "stop": 163.96,
    "closed": false,
-   "result": 0.87,
-   "to": "2026-12-29",
+   "result": 2.63,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -979,10 +979,10 @@
    "level": 414.3,
    "stop": 382.28,
    "closed": false,
-   "result": -2.15,
-   "to": "2026-12-29",
+   "result": -4.36,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -992,10 +992,10 @@
    "level": 160.34,
    "stop": 155.51,
    "closed": false,
-   "result": -0.84,
-   "to": "2026-12-29",
+   "result": 0.54,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -1005,10 +1005,10 @@
    "level": 460.25,
    "stop": 426.78,
    "closed": false,
-   "result": -0.64,
-   "to": "2026-12-29",
+   "result": -1.5,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -1018,10 +1018,10 @@
    "level": 1390.4,
    "stop": 1268.73,
    "closed": false,
-   "result": -2.12,
-   "to": "2026-12-29",
+   "result": -10.97,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -1031,10 +1031,10 @@
    "level": 474.5,
    "stop": 458.82,
    "closed": false,
-   "result": 0.59,
-   "to": "2026-12-29",
+   "result": -4.01,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -1044,10 +1044,10 @@
    "level": 669.1,
    "stop": 603.41,
    "closed": false,
-   "result": 1.97,
-   "to": "2026-12-29",
+   "result": -1.02,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-25",
@@ -1057,10 +1057,10 @@
    "level": 1533.8,
    "stop": 1388.97,
    "closed": false,
-   "result": -2.7,
-   "to": "2026-12-29",
+   "result": -2.59,
+   "to": "2026-12-30",
    "how": "open",
-   "average": -0.66
+   "average": -3.25
   },
   {
    "date": "2026-12-29",
@@ -1085,6 +1085,22 @@
    "price": 333.08,
    "level": 323.42,
    "stop": 299.77
+  },
+  {
+   "date": "2026-12-31",
+   "symbol": "GLOBAL",
+   "session": "2026-12-30",
+   "price": 187.21,
+   "level": 183.22,
+   "stop": 168.49
+  },
+  {
+   "date": "2026-12-31",
+   "symbol": "ALICON",
+   "session": "2026-12-30",
+   "price": 1076.45,
+   "level": 1075.75,
+   "stop": 987.45
   }
  ]
 }
